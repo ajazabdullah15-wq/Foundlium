@@ -1,10 +1,25 @@
+import { handleDemoRequest } from './demoStore';
+
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
 function getStoredToken() {
   return localStorage.getItem('foundlium_token');
 }
 
+function shouldUseStandaloneDemo() {
+  if (import.meta.env.VITE_DEMO_MODE === 'true') return true;
+  if (!API_BASE && typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host.endsWith('.vercel.app')) return true;
+  }
+  return false;
+}
+
 async function request(path, options = {}) {
+  if (shouldUseStandaloneDemo()) {
+    return handleDemoRequest(path, options);
+  }
+
   const token = getStoredToken();
   const headers = {
     'Content-Type': 'application/json',
@@ -15,19 +30,31 @@ async function request(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers
-  });
+  try {
+    const response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers
+    });
 
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(data.message || 'Request failed');
-    error.status = response.status;
-    error.errors = data.errors;
-    throw error;
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return handleDemoRequest(path, options);
+    }
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(data.message || 'Request failed');
+      error.status = response.status;
+      error.errors = data.errors;
+      throw error;
+    }
+    return data;
+  } catch (err) {
+    if (err && typeof err.status === 'number') {
+      throw err;
+    }
+    return handleDemoRequest(path, options);
   }
-  return data;
 }
 
 export const apiClient = {
