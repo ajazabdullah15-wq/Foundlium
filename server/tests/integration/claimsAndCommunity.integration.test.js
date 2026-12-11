@@ -90,4 +90,76 @@ describe('Claims & Community API (Integration Tests)', () => {
       .set('Authorization', `Bearer ${token}`);
     expect(delRes.status).toBe(200);
   });
+
+  test('lists claims for users, blocks non-owner approval, and allows claimant withdrawal', async () => {
+    const finderToken = await registerUser('Finder Two', 'finder2@test.com');
+    const claimantToken = await registerUser('Claimant Two', 'claimant2@test.com');
+
+    const itemRes = await request(app)
+      .post('/api/items')
+      .set('Authorization', `Bearer ${finderToken}`)
+      .send({
+        title: 'Silver Keychain',
+        type: 'found',
+        category: 'Keys',
+        location: 'Central Park Gate',
+        description: 'Three silver keys attached to a blue fabric lanyard.'
+      });
+    const itemId = itemRes.body.item._id;
+
+    const claimRes = await request(app)
+      .post('/api/claims')
+      .set('Authorization', `Bearer ${claimantToken}`)
+      .send({
+        itemId,
+        proofDetails: 'Brass tag has initials M.A. and apartment 4B engraved.',
+        contactInfo: 'claimant2@test.com'
+      });
+    expect(claimRes.status).toBe(201);
+    const claimId = claimRes.body.claim._id;
+
+    const listRes = await request(app)
+      .get('/api/claims')
+      .set('Authorization', `Bearer ${claimantToken}`);
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.claims).toHaveLength(1);
+
+    const forbiddenApprove = await request(app)
+      .put(`/api/claims/${claimId}`)
+      .set('Authorization', `Bearer ${claimantToken}`)
+      .send({ status: 'approved' });
+    expect(forbiddenApprove.status).toBe(403);
+
+    const withdrawRes = await request(app)
+      .delete(`/api/claims/${claimId}`)
+      .set('Authorization', `Bearer ${claimantToken}`);
+    expect(withdrawRes.status).toBe(200);
+  });
+
+  test('filters community posts by tag and blocks non-author edits', async () => {
+    const authorToken = await registerUser('Author User', 'author@test.com');
+    const otherToken = await registerUser('Other User', 'other@test.com');
+
+    const postRes = await request(app)
+      .post('/api/community')
+      .set('Authorization', `Bearer ${authorToken}`)
+      .send({
+        title: 'Safety tip for library handovers',
+        tag: 'Tip',
+        location: 'Main Library',
+        content: 'Always meet at the reception desk when returning lost items.'
+      });
+    expect(postRes.status).toBe(201);
+    const postId = postRes.body.post._id;
+
+    const filteredRes = await request(app).get('/api/community?tag=Tip');
+    expect(filteredRes.status).toBe(200);
+    expect(filteredRes.body.posts).toHaveLength(1);
+
+    const forbiddenEdit = await request(app)
+      .put(`/api/community/${postId}`)
+      .set('Authorization', `Bearer ${otherToken}`)
+      .send({ title: 'Unauthorised Edit Attempt' });
+    expect(forbiddenEdit.status).toBe(403);
+  });
 });

@@ -6,7 +6,7 @@ import { HowItWorksPage } from '../pages/HowItWorksPage';
 describe('HowItWorksPage', () => {
   test('renders the four recovery steps and safety tips', () => {
     render(
-      <MemoryRouter>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <HowItWorksPage />
       </MemoryRouter>
     );
