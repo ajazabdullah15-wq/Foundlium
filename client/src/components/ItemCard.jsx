@@ -1,11 +1,10 @@
 import React from 'react';
 
 export function ItemCard({ item, currentUser, onClaim, onEdit, onDelete }) {
-  const isOwner =
+  const isReporter =
     currentUser &&
-    (currentUser.id === item.reportedBy ||
-      currentUser.id === item.reportedBy?._id ||
-      currentUser.role === 'admin');
+    (currentUser.id === item.reportedBy || currentUser.id === item.reportedBy?._id);
+  const canManage = Boolean(isReporter || (currentUser && currentUser.role === 'admin'));
 
   const dateLabel = item.dateOccurred
     ? new Date(item.dateOccurred).toLocaleDateString()
@@ -36,17 +35,17 @@ export function ItemCard({ item, currentUser, onClaim, onEdit, onDelete }) {
       </div>
 
       <div className="item-actions">
-        {!isOwner && item.status !== 'resolved' && onClaim && (
+        {!isReporter && item.status !== 'resolved' && onClaim && (
           <button type="button" className="btn btn-primary btn-sm" onClick={() => onClaim(item)}>
             {item.type === 'found' ? 'Claim This Item' : 'I Found This'}
           </button>
         )}
-        {isOwner && onEdit && (
+        {canManage && onEdit && (
           <button type="button" className="btn btn-outline btn-sm" onClick={() => onEdit(item)}>
             Edit
           </button>
         )}
-        {isOwner && onDelete && (
+        {canManage && onDelete && (
           <button
             type="button"
             className="btn btn-danger btn-sm"
